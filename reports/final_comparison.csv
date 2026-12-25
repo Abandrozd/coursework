@@ -1,0 +1,6 @@
+exp_name,arch,loss_type,lr,freeze_base,MRR,Recall@1,Recall@3,nDCG@5,ROC-AUC
+baseline_bm25,bm25,-,-,-,0.7275,0.5882,0.8235,0.7947,0.7507
+exp1_cross_encoder,cross_encoder,listwise,6e-05,False,0.5461,0.3137,0.7059,0.6578,0.5888
+exp2_biencoder_frozen,bi_encoder,listwise,0.001,True,0.7879,0.6471,0.8824,0.841,0.8573
+exp3_biencoder_listwise,bi_encoder,listwise,2e-05,False,0.7944,0.6667,0.9216,0.8459,0.8719
+exp4_biencoder_inbatch,bi_encoder,inbatch,4e-05,False,0.7595,0.5882,0.8824,0.8202,0.8561

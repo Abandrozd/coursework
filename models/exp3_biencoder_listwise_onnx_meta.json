@@ -1,0 +1,62 @@
+{
+  "model": "cointegrated/rubert-tiny2",
+  "exp_name": "exp3_biencoder_listwise",
+  "arch": "bi_encoder (listwise loss)",
+  "task": "symmetric bi-encoder для reranking: encode(text) -> L2-normalized embedding",
+  "opset": 18,
+  "dynamic_axes": {
+    "input_ids": {
+      "0": "batch",
+      "1": "seq"
+    },
+    "attention_mask": {
+      "0": "batch",
+      "1": "seq"
+    },
+    "embedding": {
+      "0": "batch"
+    }
+  },
+  "inputs": {
+    "input_ids": "int64 [batch, seq]",
+    "attention_mask": "int64 [batch, seq]"
+  },
+  "outputs": {
+    "embedding": "float32 [batch, 312], L2-normalized"
+  },
+  "preprocessing": "AutoTokenizer(text, truncation=True, max_length=256, padding=True); для пары (query, chunk) — два независимых вызова энкодера",
+  "postprocessing": "score(query, chunk) = dot(emb(q), emb(c)) * 20.0; softmax over 5 candidates; ranking = argsort by softmax probability",
+  "equivalence": {
+    "max_abs_diff_embedding": 1.7881393432617188e-07,
+    "max_abs_diff_logit": 5.7220458984375e-06,
+    "max_abs_diff_prob": 6.854534149169922e-07,
+    "batch_sizes_tested": [
+      1,
+      4,
+      16,
+      32
+    ]
+  },
+  "latency_ms": {
+    "onnx_cpu": {
+      "p50_ms": 19.64,
+      "p95_ms": 29.85,
+      "p99_ms": 33.75,
+      "warmup": 20,
+      "runs": 100
+    },
+    "torch_cpu": {
+      "p50_ms": 33.22,
+      "p95_ms": 42.26,
+      "p99_ms": 44.33,
+      "warmup": 20,
+      "runs": 100
+    }
+  },
+  "size_mb": {
+    "fp32": 116.48,
+    "int8_dynamic": 29.27,
+    "compression_ratio": 3.98
+  },
+  "notes": "Bi-encoder экспортируется как отдельный энкодер текста; скоринг (dot product + scale + softmax) выполняется на стороне потребителя. Квантование dynamic int8 не требует калибровочного датасета."
+}

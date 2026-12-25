@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG-ассистент ролевого чата по книгам</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { margin: 0 0 6px; font-size: 1.6rem; }
+    .sub { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+    .status-bar { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.88rem; color: var(--muted); }
+    .badge { background: #0b1220; border: 1px solid var(--border); padding: 4px 10px; border-radius: 999px; }
+    .badge strong { color: var(--text); }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 6px; }
+    label { display: block; font-size: 0.9rem; margin-bottom: 6px; color: var(--muted); }
+    textarea, input[type="number"], input[type="file"] { width: 100%; background: #0b1220; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 0.95rem; }
+    textarea { min-height: 78px; resize: vertical; }
+    .row { display: flex; gap: 12px; align-items: end; margin-top: 12px; flex-wrap: wrap; }
+    button { background: var(--accent); color: #0f172a; font-weight: 600; border: none; border-radius: 8px; padding: 10px 18px; cursor: pointer; font-size: 0.95rem; }
+    button:hover { opacity: 0.92; }
+    button.secondary { background: #334155; color: var(--text); }
+    .err { color: #f87171; font-size: 0.9rem; margin-top: 8px; }
+    .ok { color: #4ade80; font-size: 0.9rem; margin-top: 8px; }
+    .chunk { border-left: 3px solid var(--accent); padding: 10px 14px; background: #0b1220; border-radius: 0 8px 8px 0; margin-bottom: 10px; }
+    .chunk-meta { font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; display: flex; gap: 14px; }
+    pre { white-space: pre-wrap; background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 0.85rem; color: #cbd5e1; margin: 8px 0 0; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>RAG-ассистент ролевого чата по книгам</h1>
+    <p class="sub">Семантический поиск каноничных фрагментов лора через дообученный <code>rubert-tiny2</code> в <strong>ONNX Runtime (CPU)</strong> &middot; <a href="/docs" target="_blank">Swagger API</a></p>
+
+    <div class="card">
+      <div class="status-bar" id="healthBar">Загрузка состояния сервиса...</div>
+    </div>
+
+    <div class="card">
+      <label for="query">Реплика или вопрос игрока (по текущей книге):</label>
+      <textarea id="query" placeholder="Например: Почему мистер Солли решил искать Атлантиду и какие проекты он отверг?"></textarea>
+      <div class="row">
+        <div style="width: 130px;">
+          <label for="topK">Топ-K фрагментов</label>
+          <input id="topK" type="number" min="1" max="10" value="3" />
+        </div>
+        <button id="searchBtn" onclick="runSearch()">Найти фрагменты лора</button>
+      </div>
+      <div id="searchErr" class="err"></div>
+    </div>
+
+    <div class="card" id="resultsCard" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <strong>Найденные фрагменты канона</strong>
+        <span class="badge" id="latencyBadge"></span>
+      </div>
+      <div id="resultsList"></div>
+      <details style="margin-top:12px;">
+        <summary style="cursor:pointer; color: var(--accent); font-size:0.9rem;">Показать собранный промпт для LLM (режим помощника мастера)</summary>
+        <pre id="promptBox"></pre>
+      </details>
+    </div>
+
+    <div class="card">
+      <label for="bookFile">Загрузить свою книгу / лорбук (.txt, UTF-8 или CP1251, до 5 МБ):</label>
+      <div class="row">
+        <div style="flex:1; min-width:220px;">
+          <input id="bookFile" type="file" accept=".txt" />
+        </div>
+        <button class="secondary" onclick="uploadBook()">Индексировать книгу</button>
+      </div>
+      <div id="uploadMsg"></div>
+    </div>
+  </div>
+
+  <script>
+    async function loadHealth() {
+      try {
+        const r = await fetch('/health');
+        const d = await r.json();
+        document.getElementById('healthBar').innerHTML = `
+          <span class="badge"><span class="dot"></span>Статус: <strong>${d.status}</strong></span>
+          <span class="badge">Движок: <strong>${d.runtime}</strong></span>
+          <span class="badge">Модель: <strong>${d.model_version}</strong></span>
+          <span class="badge">Книга: <strong>${d.book_name}</strong> (${d.chunks_indexed} чанков)</span>
+        `;
+      } catch (e) {
+        document.getElementById('healthBar').textContent = 'Ошибка соединения с /health';
+      }
+    }
+
+    async function runSearch() {
+      const errEl = document.getElementById('searchErr');
+      errEl.textContent = '';
+      const query = document.getElementById('query').value;
+      const top_k = parseInt(document.getElementById('topK').value || '3', 10);
+
+      try {
+        const r = await fetch('/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query, top_k })
+        });
+        const d = await r.json();
+        if (!r.ok) {
+          errEl.textContent = typeof d.detail === 'string' ? d.detail : JSON.stringify(d.detail);
+          return;
+        }
+        document.getElementById('resultsCard').style.display = 'block';
+        document.getElementById('latencyBadge').innerHTML = `Инференс ONNX: <strong>${d.inference_ms} мс</strong>`;
+        document.getElementById('resultsList').innerHTML = d.results.map(item => `
+          <div class="chunk">
+            <div class="chunk-meta">
+              <span><strong>#${item.rank}</strong> (чанк ${item.chunk_id})</span>
+              <span>Косинусное сходство: <strong>${item.cosine_sim}</strong></span>
+              <span>Уверенность (softmax): <strong>${(item.confidence * 100).toFixed(1)}%</strong></span>
+            </div>
+            <div>${item.text}</div>
+          </div>
+        `).join('');
+        document.getElementById('promptBox').textContent = d.roleplay_prompt;
+      } catch (e) {
+        errEl.textContent = 'Сетевая ошибка при обращении к /predict';
+      }
+    }
+
+    async function uploadBook() {
+      const msg = document.getElementById('uploadMsg');
+      msg.className = '';
+      const fileInput = document.getElementById('bookFile');
+      if (!fileInput.files.length) {
+        msg.className = 'err';
+        msg.textContent = 'Выберите .txt файл';
+        return;
+      }
+      const fd = new FormData();
+      fd.append('file', fileInput.files[0]);
+      msg.textContent = 'Индексация книги через ONNX Runtime...';
+      try {
+        const r = await fetch('/upload_book', { method: 'POST', body: fd });
+        const d = await r.json();
+        if (!r.ok) {
+          msg.className = 'err';
+          msg.textContent = d.detail || 'Ошибка загрузки';
+          return;
+        }
+        msg.className = 'ok';
+        msg.textContent = `Готово: «${d.book_name}» — ${d.chunks_indexed} чанков за ${d.indexing_ms} мс`;
+        loadHealth();
+      } catch (e) {
+        msg.className = 'err';
+        msg.textContent = 'Ошибка сети при загрузке книги';
+      }
+    }
+
+    loadHealth();
+  </script>
+</body>
+</html>

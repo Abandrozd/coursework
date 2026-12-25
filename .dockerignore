@@ -1,0 +1,17 @@
+.git
+__pycache__/
+*.pyc
+.pytest_cache/
+notebooks/
+reports/
+configs/
+*.ipynb
+*.zip
+*.rar
+*.pt
+data/train.csv
+data/val.csv
+data/test.csv
+data/chunks.csv
+.venv/
+venv/

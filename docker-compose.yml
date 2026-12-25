@@ -1,0 +1,12 @@
+services:
+  rag-assistant:
+    build: .
+    image: rag-roleplay-assistant:1.0.0
+    container_name: rag-roleplay-assistant
+    ports:
+      - "8000:8000"
+    environment:
+      - MODEL_PATH=/app/models/exp3_biencoder_listwise.onnx
+      - BOOK_PATH=/app/data/book.txt
+      - TOKENIZER_DIR=/app/tokenizer_cache
+    restart: unless-stopped

@@ -1,0 +1,13 @@
+arch: cross_encoder
+batch_size: 4
+epochs: 10
+exp_name: exp1_cross_encoder
+freeze_base: false
+loss_type: listwise
+lr: 6.0e-05
+max_len: 256
+model_name: cointegrated/rubert-tiny2
+patience: 3
+seed: 42
+use_proj: false
+weight_decay: 0.05

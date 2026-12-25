@@ -1,0 +1,14 @@
+arch: bi_encoder
+batch_size: 16
+epochs: 12
+exp_name: exp4_biencoder_inbatch
+freeze_base: false
+loss_type: inbatch
+lr: 4.0e-05
+max_len: 256
+model_name: cointegrated/rubert-tiny2
+patience: 4
+scale: 20.0
+seed: 42
+use_proj: false
+weight_decay: 0.01

@@ -1,0 +1,14 @@
+arch: bi_encoder
+batch_size: 16
+epochs: 10
+exp_name: exp3_biencoder_listwise
+freeze_base: false
+loss_type: listwise
+lr: 2.0e-05
+max_len: 256
+model_name: cointegrated/rubert-tiny2
+patience: 3
+scale: 20.0
+seed: 42
+use_proj: false
+weight_decay: 0.01
