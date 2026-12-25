@@ -6,3 +6,4 @@ __pycache__/
 *.pt
 models/exp3_biencoder_listwise.onnx
 models/exp4_*
+models/*.onnx
